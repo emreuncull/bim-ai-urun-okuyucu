@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0050a4">
+<title>BİM AI Ürün Okuyucu</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f8;color:#17202a;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+.app{max-width:1200px;margin:auto;padding:12px 14px 50px}.hero{background:#0050a4;color:white;border-radius:18px;padding:19px;margin-bottom:12px}.hero h1{margin:0;font-size:23px}.hero p{margin:6px 0 0;font-size:13px;opacity:.94}
+.card{background:#fff;border:1px solid #e4e7ec;border-radius:15px;padding:15px;margin-bottom:12px;box-shadow:0 2px 9px #0000000a}
+.drop{border:2px dashed #98a2b3;border-radius:14px;padding:27px 16px;text-align:center;background:#fafafa;cursor:pointer}.drop.on{border-color:#0050a4;background:#eff8ff}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}button{border:0;border-radius:10px;padding:11px 14px;font-weight:800;cursor:pointer}.primary{background:#0050a4;color:#fff}.green{background:#12b76a;color:#fff}.gray{background:#eef2f6}.red{background:#fee4e2;color:#b42318}.orange{background:#fffaeb;color:#b54708}
+.hint,.small,.status{font-size:12px;color:#667085}.status{margin-top:8px;min-height:18px}.progress{height:8px;background:#eaecf0;border-radius:8px;overflow:hidden;margin-top:10px}.bar{height:100%;width:0;background:#12b76a;transition:.2s}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-top:10px}.photo{border:1px solid #e4e7ec;border-radius:10px;padding:5px;position:relative}.photo img{width:100%;height:78px;object-fit:cover;border-radius:7px}.photo button{position:absolute;right:5px;top:5px;padding:3px 7px}
+.table{overflow:auto;border:1px solid #e4e7ec;border-radius:10px}table{border-collapse:collapse;width:100%;min-width:1180px}th,td{padding:8px;border-bottom:1px solid #eaecf0;font-size:12px;text-align:left;vertical-align:middle}th{background:#f9fafb;position:sticky;top:0;z-index:2}td input{padding:8px;width:100%;border:1px solid #d0d5dd;border-radius:8px}.code{width:125px}.name{min-width:420px}.num{width:100px}
+.badge{display:inline-block;border-radius:999px;padding:5px 9px;background:#ecfdf3;color:#027a48;font-size:12px;font-weight:800}.warn{background:#fffaeb;color:#b54708}.ok{background:#ecfdf3;color:#027a48}
+.tiers{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.tier{background:#f8fafc;border:1px solid #e4e7ec;border-radius:10px;padding:9px}.tier .r{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}.tier input{width:100%;padding:7px;border:1px solid #d0d5dd;border-radius:7px}
+.note{background:#eff8ff;color:#175cd3;padding:10px;border-radius:10px;font-size:12px;margin-top:10px}
+.ai{background:#f4f3ff;color:#5925dc}.confidence{font-weight:800}
+@media(max-width:750px){.tiers{grid-template-columns:repeat(2,1fr)}}@media(max-width:600px){.tiers{grid-template-columns:1fr}.hero{border-radius:13px}}
+</style>
+</head>
+<body>
+<div class="app">
+<section class="hero">
+<h1>🤖 BİM AI Ürün Okuyucu</h1>
+<p>Fotoğraftaki ürünleri görsel olarak anlayıp kod, ürün adı, miktar ve fiyatı tabloya çıkarır.</p>
+</section>
+
+<section class="card">
+<div id="drop" class="drop"><b>Fotoğrafı buraya ekle</b><div class="hint">Tek fotoğrafta 10–50 ürün olabilir. Galeriden birden fazla fotoğraf da seçebilirsin.</div></div>
+<input id="gallery" type="file" accept="image/*" multiple hidden>
+<input id="camera" type="file" accept="image/*" capture="environment" hidden>
+<div class="actions">
+<button class="primary" id="cameraBtn">📷 Kamera</button>
+<button class="gray" id="galleryBtn">🖼️ Galeri</button>
+<button class="ai" id="readBtn" disabled>🤖 AI ile oku</button>
+<button class="green" id="excelBtn" disabled>📊 Excel</button>
+<button class="gray" id="saveBtn">💾 Kaydet</button>
+<button class="orange" id="loadBtn">↩️ Kayıt getir</button>
+<button class="red" id="clearBtn">Temizle</button>
+</div>
+<div class="progress"><div id="bar" class="bar"></div></div>
+<div id="status" class="status"></div>
+<div id="photos" class="photos"></div>
+</section>
+
+<section class="card">
+<b>⚙️ Fiyata göre PM kampanyası</b>
+<div class="tiers" id="tiers"></div>
+<div class="note">Buradaki oranları kendi kampanya kuralına göre değiştir. PM fiyatı otomatik hesaplanır.</div>
+</section>
+
+<section class="card">
+<div style="display:grid;grid-template-columns:1.6fr .7fr .7fr;gap:10px">
+<div><label>Excel başlığı</label><input id="title" value="MERKEZ GÜLVEREN SPOT  G-SPOT KAMPANYA FORMU"></div>
+<div><label>Varsayılan adet</label><input id="qty" type="number" min="1" value="1"></div>
+<div><label>Yuvarlama</label><select id="round"><option value="2">2 ondalık</option><option value="0">Tam TL</option></select></div>
+</div>
+</section>
+
+<section class="card">
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+<b>Ürün listesi</b><span id="count" class="badge">0 ürün</span>
+</div>
+<div class="table"><table><thead><tr>
+<th>ÜRÜN KODU</th><th>ADI</th><th>ADET</th><th>FİYATI</th><th>PM %</th><th>PM FİYATI</th><th>KAMPANYA ZARARI</th><th>AI</th><th></th>
+</tr></thead><tbody id="tbody"><tr><td colspan="9" style="text-align:center;padding:30px;color:#667085">Henüz ürün yok.</td></tr></tbody></table></div>
+<p class="small">AI çıktısı düzenlenebilir. Özellikle ürün adında şüpheli bir okuma varsa satırdaki metni elle düzeltebilirsin.</p>
+</section>
+</div>
+
+<script>
+let photos=[],rows=[];
+let tiers=[{min:0,max:49.99,rate:25},{min:50,max:99.99,rate:20},{min:100,max:199.99,rate:15},{min:200,max:499.99,rate:10},{min:500,max:null,rate:5}];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[m]));
+function renderTiers(){let e=$("tiers");e.innerHTML="";tiers.forEach((t,i)=>{let d=document.createElement("div");d.className="tier";d.innerHTML=`<b>${i+1}. Aralık</b><div class="r"><input type="number" step=".01" data-i="${i}" data-k="min" value="${t.min}"><input type="number" step=".01" data-i="${i}" data-k="max" value="${t.max??""}" placeholder="üst"></div><div style="margin-top:6px"><input type="number" step=".01" data-i="${i}" data-k="rate" value="${t.rate}" placeholder="%"></div>`;e.appendChild(d)});e.querySelectorAll("input").forEach(x=>x.onchange=()=>{tiers[+x.dataset.i][x.dataset.k]=x.value===""?null:Number(x.value);render()})}
+function rateFor(p){let t=tiers.find(t=>p>=+t.min&&(t.max==null||p<=+t.max));return t?+t.rate:0}
+function money(v){return v===""||v==null?"":Number(v).toFixed(+$("round").value)}
+function addPhotos(fs){photos.push(...fs.filter(f=>f.type.startsWith("image/")));renderPhotos();$("readBtn").disabled=!photos.length}
+function renderPhotos(){let e=$("photos");e.innerHTML="";photos.forEach((f,i)=>{let d=document.createElement("div");d.className="photo";d.innerHTML=`<img src="${URL.createObjectURL(f)}"><button class="red" onclick="removePhoto(${i})">×</button>`;e.appendChild(d)})}
+function removePhoto(i){photos.splice(i,1);renderPhotos();$("readBtn").disabled=!photos.length}
+$("cameraBtn").onclick=()=>$("camera").click();$("galleryBtn").onclick=()=>$("gallery").click();$("camera").onchange=e=>addPhotos([...e.target.files]);$("gallery").onchange=e=>addPhotos([...e.target.files]);$("drop").onclick=()=>$("gallery").click();
+["dragenter","dragover"].forEach(x=>$("drop").addEventListener(x,e=>{e.preventDefault();$("drop").classList.add("on")}));
+["dragleave","drop"].forEach(x=>$("drop").addEventListener(x,e=>{e.preventDefault();$("drop").classList.remove("on")}));
+$("drop").addEventListener("drop",e=>addPhotos([...e.dataTransfer.files]));
+
+function compress(file){
+ return new Promise((resolve,reject)=>{let im=new Image(),u=URL.createObjectURL(file);im.onload=()=>{let max=2200,s=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight));let c=document.createElement("canvas");c.width=Math.round(im.naturalWidth*s);c.height=Math.round(im.naturalHeight*s);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);resolve(c.toDataURL("image/jpeg",.88))};im.onerror=reject;im.src=u})
+}
+$("readBtn").onclick=async()=>{
+ rows=[];$("bar").style.width="0%";render();
+ for(let i=0;i<photos.length;i++){
+  $("status").textContent=`${i+1}/${photos.length}: Fotoğraf AI'a gönderiliyor…`;
+  try{
+   let dataUrl=await compress(photos[i]);
+   let r=await fetch("/.netlify/functions/extract-products",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({image:dataUrl})});
+   let j=await r.json();
+   if(!r.ok)throw new Error(j.error||"AI hatası");
+   (j.products||[]).forEach(p=>merge(p));
+   render();$("bar").style.width=Math.round((i+1)/photos.length*100)+"%";
+   $("status").textContent=`${i+1}/${photos.length}: ${j.products?.length||0} ürün bulundu.`;
+  }catch(e){console.error(e);$("status").textContent=`Hata: ${e.message}`;break}
+ }
+ $("status").textContent+=`  Toplam: ${rows.length} ürün.`;
+}
+function merge(p){
+ let kod=String(p.kod||"").replace(/\D/g,"");
+ let x=kod&&rows.find(r=>r.kod===kod);
+ let item={kod,adi:String(p.adi||"").trim(),adet:Number(p.adet)||1,fiyat:p.fiyat===""||p.fiyat==null?"":Number(p.fiyat),confidence:Number(p.confidence)||0};
+ if(x){x.adet+=item.adet;if(item.adi.length>x.adi.length)x.adi=item.adi;if(x.fiyat===""&&item.fiyat!=="")x.fiyat=item.fiyat;x.confidence=Math.max(x.confidence,item.confidence)}else rows.push(item)
+}
+function render(){
+ let b=$("tbody");b.innerHTML="";
+ if(!rows.length)b.innerHTML='<tr><td colspan="9" style="text-align:center;padding:30px;color:#667085">Henüz ürün yok.</td></tr>';
+ rows.forEach((r,i)=>{let p=Number(r.fiyat)||0,rate=rateFor(p),pm=p*(1-rate/100),loss=(p-pm)*(+r.adet||1),conf=Math.round((r.confidence||0)*100);
+ let cls=conf>=90?"ok":"warn";
+ let tr=document.createElement("tr");tr.innerHTML=`
+ <td><input class="code" data-i="${i}" data-k="kod" value="${esc(r.kod)}"></td>
+ <td><input class="name" data-i="${i}" data-k="adi" value="${esc(r.adi)}"></td>
+ <td><input class="num" type="number" min="1" data-i="${i}" data-k="adet" value="${r.adet||1}"></td>
+ <td><input class="num" type="number" step=".01" data-i="${i}" data-k="fiyat" value="${r.fiyat??""}"></td>
+ <td><b>%${rate}</b></td><td><b>${p?money(pm):"—"}</b></td><td>${p?money(loss):"—"}</td>
+ <td><span class="badge ${cls}">${conf?conf+"%":"—"}</span></td><td><button class="red" onclick="del(${i})">Sil</button></td>`;
+ b.appendChild(tr)});
+ b.querySelectorAll("input").forEach(x=>x.onchange=()=>{let i=+x.dataset.i,k=x.dataset.k,v=x.value;if(k==="adet"||k==="fiyat")v=Number(v);rows[i][k]=v;render()});
+ $("count").textContent=rows.length+" ürün";$("excelBtn").disabled=!rows.length
+}
+function del(i){rows.splice(i,1);render()}
+$("round").onchange=render;
+$("saveBtn").onclick=()=>{localStorage.bimAI=JSON.stringify({rows,tiers,title:$("title").value,qty:$("qty").value,round:$("round").value});$("status").textContent="Liste kaydedildi."}
+$("loadBtn").onclick=()=>{let x=JSON.parse(localStorage.bimAI||"{}");rows=x.rows||[];tiers=x.tiers||tiers;if(x.title)$("title").value=x.title;if(x.qty)$("qty").value=x.qty;if(x.round)$("round").value=x.round;renderTiers();render();$("status").textContent="Kayıt getirildi."}
+$("clearBtn").onclick=()=>{photos=[];rows=[];renderPhotos();render();$("status").textContent="Temizlendi."}
+$("excelBtn").onclick=()=>{
+ let data=[[$("title").value],[],["ÜRÜN KODU","ADI","ADET","FİYATI","PM %","PM FİYATI","KAMPANYA ZARARI"]];
+ rows.forEach((r,i)=>{let n=i+4;data.push([r.kod,r.adi,r.adet,r.fiyat,{f:`=IF(D${n}="","",ROUND(D${n}*(1-E${n}/100),${$("round").value}))`},{f:`=IF(D${n}="","",(D${n}-F${n})*C${n})`}])});
+ let ws=XLSX.utils.aoa_to_sheet(data);ws["!cols"]=[{wch:15},{wch:60},{wch:8},{wch:13},{wch:10},{wch:15},{wch:20}];let wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Kampanya");XLSX.writeFile(wb,"BIM_AI_KAMPANYA_FORMU.xlsx");$("status").textContent="Excel hazır."}
+renderTiers();render();
+</script>
+</body></html>
